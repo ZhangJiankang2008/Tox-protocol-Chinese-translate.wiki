@@ -56,6 +56,7 @@ Public Key|	256	|32
 Secret Key|	256	|32
 Combined Key|	256	|32
 Nonce|	192	|24
+
 密钥对<br>
 密钥对是一对私钥钥和公钥。使用Nacl加密库的crypto-box-keypair函数生成新的密钥对。密钥对生成函数的任意两个独立调用必须返回唯一性的密钥对。有关详细信息，请参阅Nacl文档。<br>
 公钥可以使用Nacl的crypto-scalarmult-base函数从私钥钥计算得出，该函数计算a standard group element 和私钥的scalar product。有关详细信息，，请参阅Nacl文档。<br>
@@ -97,6 +98,7 @@ Length|	Type|	Contents
 4 \| 16|	IP address	|4 bytes for IPv4, 16 bytes for IPv6
 2|	Port Number	|Port number
 32|	Public Key	|Node ID
+
 packed node格式是一种将节点信息存储在一个小而易于传输的格式中的方法。要存储多个node，只需将另一个附加到前一个上：[packed node 1][packed node 2][...]。<br>
 在packed node格式中，第一个字节（最高位是协议、其他7位是地址）称为IP Type。下表提供的信息，可用于简化协议实现。
 
@@ -106,6 +108,7 @@ IP Type|	Transport Protocol|	Address Family
 10（0x0A）|UDP| IPv6
 130（0x82）|TCP| IPv4
 138（0x8a）|TCP| IPv6
+
 数字130用于IPv4 TCP中继，138用于指IPv6 TCP中继。
 之所以是上述数字，是因为Linux上用于IPv4和IPv6的数字（AF_INET和AF_INET6的定义）是2和10。TCP号只是UDP号+128。
 # Protocol包
@@ -115,6 +118,7 @@ Length|	Type|	Contents
 ---|:--:|:---
 1|	Packet Kind|	The packet kind identifier
 [0,]|	Bytes|	Payload
+
 这些顶层数据包可以通过多种方式传输，最常见的方式是使用UDP或TCP通过网络传输。协议本身不规定传输方法，实现协议时可以自由地使用其他传输方式，如WebRTC、IRC或pipes。<br>
 在文档的其余部分中，定义了不同类型的Protocol包,指定了其包类型和Payload。*包类型在Payload描述中没有重复（TODO:实际上大多数是这样，但以后不会这样）。*<br>
 在Protocol包的Payload内部，这些类型的包可以指定额外的包类型。例如，在Crypto Data包（0x1b）内，Messenger模块定义其用于消息传递、文件传输等的协议。顶层协议包本身不加密，Payload可能是加密过的。
@@ -144,6 +148,7 @@ Byte value|	Packet Kind
 0x8d|	Onion Response 2
 0x8e|	Onion Response 1
 0xf0|	Bootstrap Info
+
 # DHT
 DHT是Tox网络中所有nodes的自组织群。Tox网络中的一个nodes也称为“Tox node””。当我们谈论“peers”时，我们指的是除当前node（当前讨论的主角）外的任意nodes。DHT模块负责查node的IP和端口，并通过UDP直接建立路由,必要时通过hole punching。DHT仅在UDP上运行，因此仅在UDP启用时才能使用该模块。<br>
 Tox DHT中的每个node都有一个称为DHT密钥对的临时密钥对，由DHT私钥和DHT公钥组成。DHT公钥可视为node地址。每次关闭或重新启动Tox实例时，都会更新DHT密钥对。具体实现可以选择更高频地更新密钥，但这样做会断开所有peers的连接。
@@ -226,6 +231,7 @@ Length|	Type|	Contents
 32|	Public Key|	Sender DHT Public Key
 24|	Nonce|	Random nonce
 [16,]|	Bytes|	Encrypted payload
+
 加密的payload至少有16个字节，因为加密包括16个字节的MAC。因此，16字节的有效负载将是空消息。DHT协议实际上从不发送空消息，因此实际上ping的包最小是27字节。
 ## RPC服务
 一个DHT RPC服务由请求包和响应包组成。DHT RPC数据包包含有payload和请求ID。此ID是一个64位无符号整数，用于区别不同请求的响应。
@@ -237,6 +243,7 @@ Length|	Type|	Contents
 ---|:--|---
 [0,]|	Bytes|	Payload
 8|	uint64_t|	Request ID
+
 最小payload大小是0，但实际上最小的有意义的payload大小是1。由于在两个通信方向上都使用相同的对称密钥，因此，如果加密请求包含相同的明文，则该请求将是有效的加密响应。<br>
 所以使用RPC数据包的协议的一个注意点是使请求payload不是有效的响应payload。例如，ping数据包带有一个布尔标志，指示payload是请求还是响应。<br>
 请求ID提供了一些抵抗replay攻击的能力。如果没有请求ID，攻击者很容易replay旧的响应，从而向节点提供过时的信息。应为发送的每个请求随机生成请求ID。
@@ -248,6 +255,7 @@ ping服务用于检查node是否响应。<br>
 Length|	Type|	Contents
 ---|:--|---
 1|	Bool|	Response flag: 0x00 for Request, 0x01 for Response
+
 ### Ping请求（0x00）
 ping请求是一个响应标志设置为false的ping包。当接收到ping请求并成功解密时，会创建一个ping响应包并将其发送回请求者。
 ### Ping响应（0x01）
@@ -261,6 +269,7 @@ DHT node RPC服务使用packed Node格式。<br>
 Length|	Type|	Contents
 ---|:--|:--
 32	|Public Key	| Requested DHT Public Key
+
 请求中发送的DHT公钥是发送方正在搜索的公钥。
 ### Node响应（0x04）
 
@@ -268,6 +277,7 @@ Length|	Type|	Contents
 ---|:--|:--
 1	|Int|	 Number of nodes in the response (maximum 4)
 [39, 204]|	Node Infos|	Nodes in Packed Node Format
+
 一个IPv4 node是39个字节，一个IPv6 node是51个字节，所以packed node信息最大是51*4=204个字节。<br>
 node响应应该包含响应发送者在其已知node列表中的4个最近的node。
 ## DHT方法
@@ -301,6 +311,7 @@ Length	|Type|	Contents
 ---|:--|:--
 32|	Public Key	|Addressee DHT Public Key
 [72,]|	DHT Packet|	DHT Packet
+
 ### 处理DHT请求包
 接收DHT请求包的DHT node检查收件人公钥是否为其DHT公钥。如果是，他们将解密并处理数据包。否则，他们将检查收件人DHT公钥是否是其相近列表中某个node的DHT公钥。如果不是，他们会丢掉包裹。如果是的话，他们会将未更改的数据包转发到该DHT node。<br>
 DHT请求数据包用于DHT公钥数据包（参见onion）和NAT Ping数据包。
@@ -314,6 +325,7 @@ Length|	Contents
 1	|uint8_t (0xfe)
 1|	uint8_t (0x00)
 8|	uint64_t random number
+
 Nat Ping响应
 
 Length|	Contents
@@ -321,6 +333,7 @@ Length|	Contents
 1|	uint8_t (0xfe)
 1|	uint8_t (0x01)
 8|	uint64_t random number (the same that was received in request)）
+
 TODO:处理这些包。
 ### 不同的设置对性能的影响
 如果增加k-bucket的bucket大小，相同数量的node存在所需检查的数据包总量就变大，这会增加带宽使用，但可靠性会提高。如果node数量减少，可靠性和带宽的使用都会下降。可靠性和节点数量之间存在这种关系的原因是，如果我们假定并不是每个node都打开了其UDP端口或某些node位于cone NAT之后，则意味着这些开UDP的node都必须能存储一定数量的restrictive NATs之后的node，以便其他node能够找到那些restrictive NATs后面的node。例如，如果总共8个node有7个在restrictive NATs后，那么使用1个node就不够了，因为其中一些node在网络中找不到的可能性太高。<br>
@@ -355,6 +368,7 @@ Length|	Type|	Contents
 ---|:--|---
 4|	Word32|	 Bootstrap node version
 256|	Bytes|	 Message of the day
+
 # LAN discovery
 LAN discovery是一种发现本地网络上的Tox peers的方法。如果两个tox朋友在一个本地网络上，他们最有效的交流方式就是使用本地网络。如果在存在一个tox客户机的本地网络上打开tox客户机，那么好方式应该是使用本地网络上的tox客户机bootstrap到网络。这就是LAN Discovery的目标。<br>
 LAN discovery从默认Tox UDP端口（33445）通过toxcore UDP套接字发送UDP包到内部ipv4接口广播地址、全局广播地址（255.255.255.255）和ipv6上的多播地址（ff02:：1）。
@@ -364,6 +378,7 @@ Length|	Contents
 ---|:--
 1	|uint8_t (33)
 32	|DHT public key
+
 LAN discovery数据包包含发件人的DHT公钥。当收到LAN discovery数据包时，DHT GET nodes数据包将发送给数据包的发送方。这意味着DHT实例将bootstrap自己到每一个它从中接收到这样的一个数据包的peer。通过这种机制，tox客户端将从运行在本地网络上的其他tox客户机自动bootstrap自己。<br>
 启用后，Toxcore每10秒发送一次这些包，以保持低延迟。数据包可以每60秒发送一次，但这会使网络上的peer查找速度慢6倍。<br>
 当DHT将LAN地址优先于DHT peer的非LAN地址时，LAN discovery使本地网络上的两个朋友能够相互查找。从peer成功发送get node request/bootstrapping也应该将它们添加到DHT peer列表中,如果我们正在搜索他们。如果收到带有我们正在搜索的DHT公钥的LAN discovery数据包，则不能立即添加peer，因为没有加密证据证明此数据包是合法的，并且不是恶意创建的。意思是必须发送一个DHT get node或ping数据包，并且必须发送并收到有效的响应，然后才能说找到了该peer。
@@ -380,6 +395,7 @@ Length|	Contents
 32	|long term public key
 4	|nospam
 2	|checksum
+
 checksum的计算方法是用后两个字节对ID的前两个字节进行XOR运算，然后再对下两个字节进行XOTR运算，直到所有36个字节都被XOR运算到一起。然后将结果附加到末尾以形成TOX ID。<br>
 用户使用其他程序/软件手动发送Tox ID时必须确保在传输过程中不会截获Tox id后替换为别的Tox id，这意味着朋友将连接到恶意人员而不是用户，尽管采取了合理的预防措施，因为这超出了tox的范围。Tox假定用户已确保使用正确的Tox ID（属于目标用户）来添加的好友。<br>
 第二种添加好友的方法是使用他们的Tox id并同时在好友请求中附送一条消息。这种添加好友的方法将尝试向添加了Tox id的peer发送一个带有设置消息的好友请求。该方法与第一个方法类似，只是好友请求是经过精心设计并发送给另一个peer的。<br>
@@ -396,6 +412,7 @@ ONLINE<br>
 Length|	Contents
 ---|:--
 1	|uint8_t (0x18)
+
 建立连接后发送给朋友，告诉他们在好友列表中将我们标记为在线。此数据包和OFFLINE数据包是必需的，因为这样才可以与群聊中的的非好友建立friend_connections。这两个包用于区分这些peers,分别为通过群聊连接到用户的peer和应该在好友列表中标记为在线的已添加好友。<br>
 当收到此数据包时，messenger将显示peer处于在线状态。
 OFFLINE
@@ -404,6 +421,7 @@ length:1 byte
 Length|	Contents
 ---|:--
 1	|uint8_t (0x19)
+
 当删除好友的时候发送这个数据包,防止当一个前好友从群聊中和我们产生联系时看到我们的状态为在线。
 在收到这个数据包时，Messenger将把这个peer展示为离线。
 NICKNAME
@@ -413,6 +431,7 @@ Length|	Contents
 ---|:--
 1	|uint8_t (0x30)
 [0, 128]|	Nickname as a UTF8 byte string
+
 用于将peer的昵称发送给其他人。这个包应该每个朋友每次上线时都发送一次，每次修改昵称时也要发送。
 STATUSMESSAGE
 长度: 1 - 1008 bytes
@@ -421,6 +440,7 @@ Length	|Contents
 ---|:--
 1|	 uint8_t (0x31)
 [0, 1007]|	Status message as a UTF8 byte string
+
 用于将peer的状态信息发送给其他人。每次好友上线时以及每次状态信息更改时，都应将此数据包发送给他们。
 USERSTATUS
 长度: 2 bytes
@@ -428,6 +448,7 @@ USERSTATUS
 Length|	Contents
 1	|uint8_t (0x32)
 1|	uint8_t status (0 = online, 1 = away, 2 = busy)
+
 用于将peer的用户状态发送给其他人。每次朋友上线时，以及每次用户状态改变时，都应将此数据包发送给他们。
 TYPING
 长度: 2 bytes
@@ -436,6 +457,7 @@ Length|	Contents
 ---|:--
 1|	uint8_t (0x33)
 1|	uint8_t typing status (0 = not typing, 1 = typing)
+
 用来通知一个好友当前用户是否在输入中.<br>
 MESSAGE
 
@@ -443,6 +465,7 @@ Length|	Contents
 ---|:--
 1|	uint8_t (0x40)
 [0, 1372]|	Message as a UTF8 byte string
+
 用来发送一个普通文字信息给好友<br>
 ACCTION
 
@@ -450,6 +473,7 @@ Length|	Contents
 ---|:--
 1|	uint8_t (0x41)
 [0, 1372]|	Action message as a UTF8 byte string
+
 用来发送action message(像一个IRC action)给好友.<br>
 MSI
 
@@ -457,6 +481,7 @@ Length|	Contents
 ---|:--
 1|	uint8_t (0x45)
 ?|	data
+
 为 Tox AV 预留
 ### 文件传输相关数据包
 FILE_SENDREQUEST
@@ -469,6 +494,7 @@ Length|	Contents
 8|	uint64_t file size
 32|	file id (32 bytes)
 [0, 255]|	filename as a UTF8 byte string
+
 注:文件类型和文件大小以big endian/network byte格式发送
 FILE_CONTROL
 长度:如果 control_type isn't seek 4 bytes, 如果control_type is seek 8 bytes.
@@ -480,6 +506,7 @@ Length|	Contents
 1|	uint8_t file number
 1|	uint8_t control_type
 8|	uint64_t seek parameter
+
 send_receive如果控件以发送的文件为目标（由peer发送文件控件）则为0；如果控件以接收的文件为目标，则为1。<br>
 control_type可以是：0=accept，1=pause，2=kill，3=seek。<br>
 seek参数仅在control_type为seek（3）时包含。<br>
@@ -492,6 +519,7 @@ Length|	Contents
 1|	uint8_t (0x52)
 1|	uint8_t file number
 [0, 1371]|	file data piece
+
 文件通过文件传输在TOX中传输。<br>
 要初始化一个文件传输，发起好友将创建一个FILE_SENDREQUEST包，并将其发送给接收要初始化的文件传输的好友。<br>
 FILE_SENDREQUEST包的第一部分是文件号。文件编号是用于标识此文件传输的编号。由于文件号由一个1字节的数字表示，tox可以同时发送给朋友的文件的最大数量是256。每个朋友可同时传输256个文件应该足够了，如果有更多的文件需要发送，客户端可以使用诸如queueing files之类的小花招。<br>
@@ -526,6 +554,7 @@ Packet ID|	Packet Name
 0x62|	DIRECT_GROUPCHAT
 0x63|	MESSAGE_GROUPCHAT
 0xC7|	LOSSY_GROUPCHAT
+
 Messenger还负责保存好友列表和好友的其他信息，以便在关闭重新启动ToxCore时能保留所有好友、长期密钥和重新连接到网络所需信息。<br>
 Messenger存储的重要信息包括：长期私钥、当前nospam、朋友的公钥以及用户当前发出的所有好友申请。网络DHT节点、TCP relays和一些onion节点以帮助重新连接。<br>
 除此之外，还可以存储很多可选数据，如好友的用户名、自己当前的用户名、好友的状态消息、自己的状态消息等等。toxcore存储的具体数据格式将在后面解释。<br>
@@ -565,3 +594,201 @@ TCP客户端和服务器之间的TCP连接是加密的，以防止外部人员�
 当客户端第一次连接到TCP服务器时，他开启一个TCP连接到TCP服务器正在侦听的IP及端口。一旦建立了连接，他就发送一个握手数据包，然后服务器用自己的数据包响应，并建立了一个安全的连接。然后，连接被称为未确认，客户端必须向服务器发送一些加密数据,服务器才会将连接标记为已确认。它这样工作的原因是为了防止一种攻击，在这种攻击中，peer会发送握手数据包，然后立即超时。为了防止这种情况发生，服务器在标记该peer为已确认之前必须等待几秒钟，等待一个信号，表明客户端收到了握手数据包。然后，两者可以使用加密连接进行通信。<br>
 TCP服务器本质上只是两个peer之间的一个relay。当TCP客户端连接到服务器时，他会告诉服务器他希望服务器连接到哪个客户端。如果两个客户端都向服务器表明希望彼此连接，服务器才允许两个客户端彼此连接。这是为了防止检查是否有非好友的人连接到了TCP服务器。TCP服务器支持通过它无目的地将数据包发送给带有公钥X（OOB数据包）的客户端，但是TCP服务器不提供任何反馈，也不提供任何关于数据包是否到达的信息，因此，仅向可能不知道我们连接到当前的TCP服务器但我们确定他们连接到了这台服务器的好友才会有用。当一个peer发现另一个peer的TCP relay和DHT公钥在而另一个peer发现其DHT公钥前时，就会发生这种情况。在这种情况下，将使用OOB包，直到另一个peer知道该peer已连接到relay并通过relay建立连接。<br>
 为了使toxcore在TCP上工作，只有TCP服务器支持从TCP客户端relay洋葱包，并将来自它们的任何响应发送到TCP客户端。<br>
+发送如下128字节的握手数据包到服务器来建立到服务器的安全连接.<br>
+
+Length|	Contents
+---|---
+32|	DHT public key of client
+24|	Nonce for the encrypted data
+72|	Payload (plus MAC)
+
+Payload 使用客户端DHT私钥和服务器公钥以及nonce;
+
+Length|	Contents
+---|---
+32|	Public key
+24|	Base nonce
+
+其中Base nonce是TCP客户端希望TCP服务器用来加密发送到TCP客户端的数据包。<br>
+前32个字节是公钥（DHT公钥），TCP客户端用它向服务器声明自己。接下来的24个字节是一个nonce，TCP客户端将它与数据包的前32个字节中的公钥所对应的的私钥一起，用来加密此“包”的其余部分。此数据包的加密部分包含一个临时公钥，该公钥将在连接期间用于加密，之后将被丢弃。它还包含一个Base nonce，将稍后用于加密发送到TCP客户端的数据包。<br>
+如果服务器成功地解密握手数据包中的加密数据，并以长度为96字节的以下握手响应进行响应：
+
+Length|	Contents
+-|-
+24|	Nonce for the encrypted data
+72|	Payload (plus MAC)
+
+Payload 使用服务端DHT私钥和客户端公钥以及nonce;
+
+Length|	Contents
+-|-
+32|	Public key
+24|	Base nonce
+
+其中base nonce是TCP服务器希望TCP客户端使用它来加密发送到TCP服务器的数据包。
+客户端已经知道服务器的长期公钥，因此在响应中省略了它，而在未加密的部分中只存在一个nonce。响应的加密部分与请求的加密部分具有相同的元素：绑定到此连接的一个临时公钥，以及稍后解密从TCP客户端接收的数据包时将使用的base nonce,每个连接的这两个元素都是唯一的,与别的连接都不同。<br>
+在toxcore中，base nonce和其他所有nonce一样随机生成，必须随机生成以防止nonce重用。例如，如果双方使用的nonce都是0，因为双方使用相同的密钥来加密彼此发送的数据包，那么两个数据包将使用相同的nonce进行加密。然后，这些数据包可能被重播回发送者，这将导致问题。在net_crypto中使用了类似的机制。<br>
+在此之后，客户端将知道服务器的连接临时公钥和base nonce，服务器将知道客户端的连接临时公钥和base nonce。
+然后，客户端将向服务器发送加密数据包，数据包的内容无关紧要，必须由服务器正常处理（例如：如果是ping，则发送pong响应）。第一个数据包必须是一种有效的加密数据包），唯一重要的是，该数据包由客户端正确加密，因为这意味着客户端已经正确地接收到服务器发送给它的握手响应，并且该handshake由客户端发送给服务器，而不是攻击者重放数据包。如果客户端不发送任何加密数据包，服务器必须通过超时来防止资源消耗攻击，以便服务器向服务器证明连接已正确建立。<br>
+ToxCore没有客户端超时，而是将连接客户端存储在大型循环列表中，如果列表中的entry被新的连接替换，则会超时。其背后的原因是，它可以防止TCP flood攻击对当前连接的节点产生负面影响。然而，有很多更好的方法可以做到这一点，而Toxcore这样做的唯一原因是因为写起来非常简单。确认连接后，它们将移动到其他地方。<br>
+当服务器确认连接时，它必须查看已连接的peer列表，以查看它是否已使用相同的已公布公钥连接到客户端。如果是这种情况，服务器必须终止以前的连接，因为这意味着客户端以前超时并正在重新连接。由于toxcore的设计，两个合法的不同的peer不太可能拥有相同的公钥，因此这是正确的行为。
+加密的数据包对此连接外的人来说是这样的：
+
+Length	|Contents
+-|-
+2	|uint16_t length of data
+variable|	encrypted data
+
+在TCP流中，它们看起来像：[[length][data]][[length][data]][[length][data]]....<br>
+客户端和服务器都使用以下（临时连接公/私（客户端和服务器）连接密钥），这些密钥分别为连接生成，然后在握手中发送给另一方。然后像下一个图表所示那样使用它们来生成一个两边都相等的共享密钥。<br>
+生成的共享密钥双方相等，用于加密和解密被加密的数据包。<br>
+发送到客户端的每个加密数据包都将使用共享密钥和一个nonce进行加密，其中nonce具体为：（客户端base nonce+发送的数据包序号，因此对于第一个数据包，它是（从0开始）nonce+0，第二个是nonce+1，依此类推。注:nonce和toxcore中通过网络发送的所有其他数字一样，都是big-endian格式的数字，因此当它们增加1时，最不重要的字节是最后一个字节）<br>
+从客户端接收到的每个数据包都将使用共享密钥和一个nonce解密，其中nonce具体为：（服务器base nonce+发送的数据包序号，因此对于第一个数据包，它是（从0开始）nonce+0，第二个是nonce+1，依此类推。注意，nonce和toxcore中通过网络发送的所有其他数字一样，都是big-endian格式的数字，因此当它们增加1时，最不重要的字节是最后一个字节）<br>
+加密的数据包在toxcore tcp服务器协议实现中的最大容量为2+2048字节，2048字节足够大，以确保所有toxcore数据包都可以通过并留下一些额外的空间，以防将来需要更改协议。2字节表示数据长度的大小，2048字节表示加密部分的最大大小。这意味着最大大小是2050字节。在当前的ToxCore中，发送的最大加密数据包的大小为2+1417，共1419个。<br>
+握手格式背后的逻辑是：
+1. 需要向服务器证明我们拥有与我们自己宣布的公钥相关的私钥。
+2. 需要建立一个具有完全前向保密性的安全连接
+3. 防止任何replay、impersonation或其他攻击<br>
+
+它如何实现这些关键点：
+1. 如果客户端没有与公钥相关的私钥，他们将无法创建握手数据包。
+2. 客户端和服务器生成的在握手数据包的加密部分的临时会话密钥用于在会话期间加密/解密数据包。
+3. 以下攻击做了防御：
+* 攻击者修改握手数据包的任何字节：解密失败，没有可能的攻击。
+* 攻击者从客户端捕获握手数据包并稍后将其replays到服务器：攻击者将永远无法让服务器确认连接（无效）。
+* 攻击者捕获服务器响应并在客户端下次尝试连接到服务器时将其发送到客户端：客户端永远不会确认连接。（请参阅：TCP_client）
+* 攻击者试图模拟服务器：他们无法解密握手数据包，也无法响应。
+* 攻击者试图模拟客户端：服务器将无法解密握手数据包。
+
+加密数据包格式背后的逻辑是：
+1. TCP是一个流协议，我们需要数据包。
+2. 必须防止任何攻击
+
+它如何完成这些要点：
+1. 每个加密数据包前2个字节表示长度。我们假设一个正常工作的TCP将按顺序传递字节，从而使其工作。如果TCP不这样做，则很可能意味着它正受到攻击，此时请看下一点。
+2. 防止以下攻击：
+* 修改长度字节将使连接超时或解密失败。
+* 修改任何加密的字节将导致解密失败。
+* 注入任何字节都将导致解密失败。
+* 尝试重新排序数据包将导致解密失败，因为有表示顺序的nonce。
+* 从流中删除任何数据包都将导致解密失败，因为有表示顺序的nonce。
+
+# 加密payload类型
+以下是可在加密数据包中传输的各种数据类型.<br>
+Routing request (0x00)
+
+Length|	Contents
+-|-
+1	|uint8_t (0x00)
+32	|Public key
+
+Routing request response (0x01)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x01)
+1|	uint8_t rpid
+32|	Public key
+
+如果被拒绝rpid为无效connection_id(0),如果被接受则rpid为connection_id.
+Connect notification (0x02)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x02)
+1|	uint8_t connection_id of connection that got connected
+
+Disconnect notification (0x03)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x03)
+1|	uint8_t connection_id of connection that got disconnected
+
+Ping packet (0x04)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x04)
+8|	uint64_t ping_id (0 is invalid)
+
+Ping response (pong) (0x05)
+
+Length|	Contents
+-|-
+1	|uint8_t (0x05)
+8|	uint64_t ping_id (0 is invalid)
+
+OOB send (0x06)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x06)
+32|	Destination public key
+variable|	Data
+
+OOB recv (0x07)
+
+Length|	Contents
+-|-
+1|	uint8_t (0x07)
+32|	Sender public key
+variable|	Data
+
+Onion packet (0x08)<br>
+和初始onion包格式一样,但包id是0x08而不是0x80.<br>
+Onion packet response (0x09)<br>
+和onion包格式一样,但包id是0x09而不是0x8e.<br>
+Data (0x10 and up)
+
+Length|	Contents
+-|-
+1	|uint8_t packet id
+1	|uint8_t connection id
+variable|	data
+
+在两个Tox peer之间可能会有多个数据包传输,TCP服务器的设置方式是,在relay时尽量减少浪费，因此在relay上客户端必须创建到另一个客户端的连接。连接号是一个uint8_t，必须等于或大于16才能有效。由于uint8_t的最大值为256，这意味着每个连接可以拥有的与其他客户端的不同连接的最大数量为240。有效connection_id大于16的原因是它们是数据包的第一个字节。目前只用0到9，但我们保留了一些额外的，以防我们需要扩展协议而不完全重构它。<br>
+路由请求（由客户端发送到服务器）：将路由请求发送到要用公钥连接到的peer的服务器，其中公钥是peer标识自己的公共密钥。服务器必须用路由响应对此进行响应。<br>
+路由响应（由服务器发送到客户端）：对路由请求的响应，告诉客户端路由请求是否成功（有效connection_id），如果成功，告诉他们连接的ID（connection_id）。路由请求中发送的公钥也在响应中发送，这样客户端就可以同时向服务器发送多个请求，而无需使用代码来跟踪哪个响应属于哪个公钥。<br>
+路由请求失败的唯一原因是连接已达到最大同时连接数。如果路由请求失败，响应中的公钥将是失败请求中的公钥。<br>
+连接通知（由服务器发送到客户端）：告诉客户端connection_id现在已连接，表示另一方处于再详状态，可以使用此connection_id发送数据。<br>
+断开连接通知（由客户端发送到服务器）：当客户端希望服务器忘记与通知中的connection_id相关的连接时发送。服务器必须移除此连接，并且必须能够为另一个连接重新使用连接ID。如果连接已连接，服务器必须向另一个客户端发送断开连接通知。另一个客户机必须认为该客户机只是与TCP服务器断开了连接。<br>
+断开连接通知（由服务器发送给客端）：由服务器发送给客户端，告诉他们已连接的具有connection_id的连接现在已断开。当连接中的另一方客户端断开连接时，或者当他们告诉服务器终止连接时（见上文），就会发送该消息。<br>
+ping和pong数据包（可以由客户端和服务器发送，两者都将响应）：ping数据包用于知道连接的另一端是否仍然活动。TCP建立后没有任何健全的超时（1周不健全），因此我们必须有自己的方式来检查另一方是否仍然活动。Ping ID可以是除0以外的任何内容，这是因为ToxCore收到pong响应后,设置变量存储发送给0的ping_ID时的方式，意味着0无效。<br>
+服务器应该每X秒发送一次ping包（Toxcore TCP_server每30秒发送一次，如果10秒内没有响应，则会超时）。服务器应该立即用pong包响应ping包。<br>
+服务器应该使用与ping包中的ping-id相同的pong包响应ping包。服务器应该检查每个pong包是否包含与ping中相同的ping-id，如果不是，则必须忽略pong包。<br>
+OOB发送（由客户端发送到服务器）：如果连接了一个私钥等于其宣布使用的密钥的peer，则OOB发送数据包中的数据将作为OOB recv数据包发送给该peer。如果没有连接这样的peer，则丢弃数据包。toxcore tcp_server协议实现中最大OOB数据长度为1024。选择1024是因为它对于与握手相关的net_crypto数据包足够大，并且足够大，能够保证对协议的任何更改都不需要破坏TCP服务器。但是，对于通过已建立的net_crypto连接发送的最大的net_crypto数据包来说，它还不够大，无法阻止通过OOB数据包发送这些数据包。<br>
+OOB recv（由服务器发送到客户端）：OOB recv使用发送OOB发送包的peer的公钥和确切数据发送。<br>
+OOB数据包可以像普通的数据包一样使用，但是额外的大小使得仅通过它们发送数据的效率低于使用数据包。<br>
+数据：只有当相应的connection_id为“连接”（已收到来自它的连接通知）时，才能发送和接收数据包。如果服务器接收到不连接或已存在的连接的数据包，它将丢弃该数据包。<br>
+为什么我们对所有数据包使用不同的数据包ID，而有些数据包只由客户端发送，有些数据包只由服务器发送？原因是这样就不那么容易混淆了。
+# 好友连接
+friend_connection是位于DHT、洋葱和net_crypto模块顶部的模块，负责将三者连接在一起。<br>
+好友连接中的好友由其真正的公钥表示。在friend_connection中添加好友时，将为该好友创建一个onion搜索entry。这意味着洋葱模块将开始寻找这个好友，并将他们的DHT公钥发送给那个好友，并且TCP relay它所连接的，以防只有TCP才能连接到。<br>
+一旦洋葱返回peer的DHT公钥，DHT公钥就会被保存，添加到DHT好友列表中，并创建新的net_crypto连接。onion为这个好友返回的任何TCP relays都被传到这个net_crypto连接。<br>
+如果DHT与好友直接建立的UDP连接，那么friend_connection会将好友的IP/port传到net_crypto，并保存它，以便在断开连接时用于重新连接到朋友。<br>
+如果net_crypto发现好友拥有一个不同的DHT公钥（如果好友重新启动客户端，则可能发生这种情况），则net_crypto会将新的DHT公钥传到onion模块，并删除旧的DHT公钥的DHT entry并将其替换为新的。当前的net_crypto连接也将被终止，并将创建一个新的具有正确DHT公钥的连接。<br>
+当好友的net_crypto连接上线时，friend_connection会告诉onion模块好友在线，这样它就可以停止花费资源寻找好友。当好友连接下线时，friend_connection将告诉onion模块，以便它可以再次开启好友查找。<br>
+通过net_crypto连接发送给好友的数据包中在friend_connection层面处理的有两种类型，Alive数据包和TCP relay数据包。Alive数据包是数据包ID或数据的第一个字节（此数据包中仅有的字节）为16的数据包。它们用于检查另一个朋友是否仍在线。net_crypto在建立连接时没有任何超时，因此使用此数据包来捕获超时。在Toxcore中，此数据包每8秒发送一次。如果在32秒内没有收到这些数据包，则连接将超时并终止。这些时间数值设定似乎造成的问题最少，32秒也不会太长，这样，如果一个朋友超时，Toxcore不会很长时间内都错误的把他们看作在线状态。通常，当一个朋友离线时，他们有时间在net_crypto连接中发送一个断开连接的数据包，这使得他们即时离线。<br>
+在ToxCore中,当旧的网络加密连接超时时，停止通过创建新的net_crypto连接来连接到好友的超时设置与DHT peer的超时相同（122秒）。但是，它是根据上次收到好友的DHT公钥或好友的net_crypto连接上线后下线的时间计算的。用最近的时间来计算超时。在超时之前，将重新创建net_crypto连接（如果连接失败）。<br>
+在ToxCore中，每隔5分钟，Friend_Connection会向每个已连接的好友发送3个relays列表（与TCP_Connections中的目标TCP relay连接数相同）。在发送relay之前，它们与当前的net_crypto->TCP_connections连接相关联。这有助于使用relays将两个好友连接在一起，因为接收数据包的好友会将发送的relays关联到他们接收到的net_crypto连接。当双方都这样做时，他们将能够使用relays相互连接。共享relay包的包ID或包的第一个字节是0x11。接下来是一些以packed node格式存储的TCP relays。
+
+Length|	Contents
+-|-
+1	|uint8_t (0x11)
+
+如果本地IP作为数据包的一部分接收，则本地IP将替换为发送relay的peer的IP。这是因为我们假设这是尝试连接到TCP relay的最佳方式。如果发送relay的peer使用本地IP，则应使用发送的本地IP来连接到relay。<br>
+对于所有其他的数据包，通过friend_Connection传递到顶层messenger模块。它还将有损和无损数据包从net_crypto中分离出来。<br>
+friend connection负责建立与好友的连接，并为上层messenger层提供一个简单的交互界面，用于接收和发送消息、添加和删除好友，以及了解好友是否已连接（在线）或未连接（离线）。
+# 好友申请
+作为洋葱数据包发送时的好友申请数据包：<br>
+作为net_crypto数据包发送时的好友申请数据包（如果我们由于群聊而直接连接到peer，但不是他们的好友）：<br>
+当一个好友被添加到toxcore中并带有他们的tox id和消息时，这个朋友被添加到friend_connection中，然后toxcore尝试发送好友申请。<br>
+发送朋友请求时，Toxcore将检查发送朋友请求的peer是否已使用net_crypto连接进行连接，如果这两者都在同一组聊天中，则可能发生这种情况。如果是这种情况，那么好友请求将作为net_crypto包使用该连接的发送。否则，它将以onion数据包发送。<br>
+Onion数据包包含发送方的真实公钥，如果建立了net_crypto连接，则意味着peer知道我们的真实公钥。这就是为什么好友请求不需要包含peer的真正公钥的原因。<br>
+在toxcore中，朋友请求以2秒、4秒、8秒...指数级递增的间隔发送。这样好友请求会被重新发送，但最终被重新发送的间隔是太大，他们基本上等于超时了。发送方无法知道peer是否拒绝好友请求，这就是为什么好友请求需要以某种方式超时的原因。请注意，间隔是最短的超时时间，如果ToxCore无法发送该好友请求，它将重试，直到成功发送。不能发送朋友请求的一个原因是onion没有在onion中找到好友，因此不能向他们发送onion数据包。<br>
+接收到的好友请求被传给客户端，客户端将向用户显示好友请求的消息，并询问用户是否要接受好友请求。通过添加发送好友请求的peer为好友接受朋友请求，通过忽略它来拒绝。<br>
+朋友请求被多次发送，这意味着为了防止同一个朋友请求被多次发送到客户端，ToxCore会保留一个它从一个真正的公钥接收到的最后一个真正的公钥列表，并丢弃从一个真正的公钥接收到的但已在那个名单上任何朋友请求。在toxcore中，这个列表是一个简单的循环列表。有很多方法可以改进和提高效率，因为循环列表不是很高效，但目前它在Toxcore中的使用体验很好。<br>
+来自已添加到朋友列表的公钥的朋友请求也应被丢弃。<br>
+# 群聊
+未完待续......
